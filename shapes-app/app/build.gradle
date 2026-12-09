@@ -1,11 +1,12 @@
 apply plugin: 'com.android.application'
 
 android {
-    compileSdkVersion 31
+    namespace 'io.approov.shapes'
+    compileSdk 35
     defaultConfig {
         applicationId "io.approov.shapes"
         minSdkVersion 21
-        targetSdkVersion 31
+        targetSdkVersion 35
         versionCode  3
         versionName "3.0"
     }
@@ -18,16 +19,14 @@ android {
             proguardFiles.add(file("proguard-rules.pro"))
         }
     }
-    packagingOptions {
+    packaging {
         resources {
             excludes += ['META-INF/notice.txt', 'META-INF/license.txt']
         }
     }
-    android {
-        compileOptions {
-            sourceCompatibility JavaVersion.VERSION_1_8
-            targetCompatibility JavaVersion.VERSION_1_8
-        }
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_1_8
+        targetCompatibility JavaVersion.VERSION_1_8
     }
 }
 
