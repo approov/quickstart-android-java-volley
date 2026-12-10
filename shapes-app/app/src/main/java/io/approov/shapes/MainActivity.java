@@ -30,6 +30,7 @@ import com.android.volley.Request;
 import com.android.volley.Response;
 import com.android.volley.VolleyError;
 import com.android.volley.toolbox.JsonObjectRequest;
+import com.android.volley.toolbox.StringRequest;
 
 import org.json.JSONException;
 import org.json.JSONObject;
@@ -49,20 +50,17 @@ public class MainActivity extends Activity {
     private Button helloCheckButton = null;
     private Button shapesCheckButton = null;
 
+    // Tells the Shapes API which quickstart sent the request
+    private static final String QUICKSTART_HEADER = "X-Approov-Quickstart";
+    private static final String QUICKSTART_ID = "quickstart-android-java-volley";
+
     private void sayHello() {
-        JsonObjectRequest request = new JsonObjectRequest(Request.Method.GET,
-                getResources().getString(R.string.hello_url), null,
-                new Response.Listener<JSONObject>() {
+        StringRequest request = new StringRequest(Request.Method.GET,
+                getResources().getString(R.string.hello_url),
+                new Response.Listener<String>() {
                     @Override
-                    public void onResponse(JSONObject response) {
-                        String message;
-                        try {
-                            message = response.getString("text");
-                        }
-                        catch (JSONException e) {
-                            message = "JSONException: " + e.toString();
-                        }
-                        final String msg = message;
+                    public void onResponse(String response) {
+                        final String msg = response;
                         activity.runOnUiThread(new Runnable() {
                             @Override
                             public void run() {
@@ -88,7 +86,15 @@ public class MainActivity extends Activity {
                              }
                          });
                     }
-                });
+                }) {
+                    @Override
+                    public Map<String, String> getHeaders() throws AuthFailureError {
+                        Map<String, String> headers = new HashMap<>();
+                        headers.put("Api-Key", getResources().getString(R.string.shapes_api_key));
+                        headers.put(QUICKSTART_HEADER, QUICKSTART_ID);
+                        return headers;
+                    }
+        };
         VolleyService.getRequestQueue().add(request);
     }
 
@@ -150,6 +156,7 @@ public class MainActivity extends Activity {
                     public Map<String, String> getHeaders() throws AuthFailureError {
                         Map<String, String> headers = new HashMap<>();
                         headers.put("Api-Key", getResources().getString(R.string.shapes_api_key));
+                        headers.put(QUICKSTART_HEADER, QUICKSTART_ID);
 
                         // *** UNCOMMENT THE LINE BELOW FOR APPROOV USING SECRETS PROTECTION ***
                         //ApproovService.substituteHeader(headers, "Api-Key", null);
