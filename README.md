@@ -11,12 +11,12 @@ The Approov integration is available via [`maven`](https://mvnrepository.com/rep
 The `Maven` repository is already present in the gradle.build file so the only import you need to make is the actual service layer itself:
 
 ```
-implementation("io.approov:service.volley:3.5.3")
+implementation("io.approov:service.volley:3.7.0")
 ```
 
 Make sure you do a Gradle sync (by selecting `Sync Now` in the banner at the top of the modified `.gradle` file) after making these changes.
 
-This package is actually an open source wrapper layer that allows you to easily use Approov with `Volley`. This has a further dependency to the closed source [Approov SDK](https://central.sonatype.com/artifact/io.approov/approov-android-sdk/3.5.1).
+This package is actually an open source wrapper layer that allows you to easily use Approov with `Volley`. This has a further dependency to the closed source [Approov SDK](https://central.sonatype.com/artifact/io.approov/approov-android-sdk/3.7.0).
 
 ## MANIFEST CHANGES
 The following app permissions need to be available in the manifest to use Approov:
@@ -42,7 +42,7 @@ public class VolleyService {
 
     public static synchronized void initialize(Context context) {
         appContext = context;
-        ApproovService.initialize(appContext, "<enter-your-config-string-here>")
+        ApproovService.initialize(appContext, "<enter-your-config-string-here>");
     }
 
     public static synchronized RequestQueue getRequestQueue() {
@@ -55,6 +55,8 @@ public class VolleyService {
 ```
 
 The `<enter-your-config-string-here>` is a custom string that configures your Approov account access. This will have been provided in your Approov onboarding email.
+
+Each `initialize` resets the `ApproovService` configuration to its defaults, so make any other `ApproovService` configuration calls, such as `setServiceMutator`, after it.
 
 You must initialize this when your app is created, usually in the `onCreate` method:
 

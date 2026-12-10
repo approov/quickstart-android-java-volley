@@ -92,15 +92,15 @@ public class MainActivity extends Activity implements ShapesRequest.Receiver {
     // handle getting shapes
     private void getShape() {
         if (requests.isBusy()) return;
+
+        // *** UNCOMMENT THE LINE BELOW FOR APPROOV USING SECRETS PROTECTION ***
+        //ApproovService.addSubstitutionHeader("Api-Key", null);
+
         final String apiKey = getResources().getString(R.string.shapes_api_key);
         requests.start(VolleyService.getRequestQueue(), getResources().getString(R.string.shapes_url), () -> {
             Map<String, String> headers = new HashMap<>();
             headers.put("Api-Key", apiKey);
             headers.put(QUICKSTART_HEADER, QUICKSTART_ID);
-
-            // *** UNCOMMENT THE LINE BELOW FOR APPROOV USING SECRETS PROTECTION ***
-            //ApproovService.substituteHeader(headers, "Api-Key", null);
-
             return headers;
         }, false);
     }
