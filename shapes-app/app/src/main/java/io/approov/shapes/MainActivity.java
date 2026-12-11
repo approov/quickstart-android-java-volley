@@ -24,9 +24,6 @@ import android.os.Bundle;
 import java.util.HashMap;
 import java.util.Map;
 
-// *** UNCOMMENT THE LINE BELOW FOR APPROOV USING SECRETS PROTECTION ***
-//import io.approov.service.volley.ApproovService;
-
 public class MainActivity extends Activity implements ShapesRequest.Receiver {
     // Tells the Shapes API which quickstart sent the request
     private static final String QUICKSTART_HEADER = "X-Approov-Quickstart";
@@ -92,10 +89,6 @@ public class MainActivity extends Activity implements ShapesRequest.Receiver {
     // handle getting shapes
     private void getShape() {
         if (requests.isBusy()) return;
-
-        // *** UNCOMMENT THE LINE BELOW FOR APPROOV USING SECRETS PROTECTION ***
-        //ApproovService.addSubstitutionHeader("Api-Key", null);
-
         final String apiKey = getResources().getString(R.string.shapes_api_key);
         requests.start(VolleyService.getRequestQueue(), getResources().getString(R.string.shapes_url), () -> {
             Map<String, String> headers = new HashMap<>();

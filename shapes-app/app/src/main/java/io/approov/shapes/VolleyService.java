@@ -22,36 +22,27 @@ import android.content.Context;
 import com.android.volley.RequestQueue;
 import com.android.volley.toolbox.Volley;
 
-// *** UNCOMMENT THE LINES BELOW FOR APPROOV ***
+// *** STEP 6: UNCOMMENT THE LINE BELOW TO SEND REQUESTS THROUGH APPROOV ***
 //import io.approov.service.volley.ApproovService;
-
-// *** UNCOMMENT THE LINE BELOW FOR APPROOV WITH INSTALLATION MESSAGE SIGNING ***
-//import io.approov.service.volley.ApproovDefaultMessageSigning;
 
 public class VolleyService {
     private static Context appContext;
     private static RequestQueue requestQueue;
 
+    // ShapesApp calls this when the app starts; the queue is built on first use
     public static synchronized void initialize(Context context) {
         appContext = context;
-
-        // *** UNCOMMENT THE LINE BELOW FOR APPROOV ***
-        //ApproovService.initialize(appContext, "<enter-your-config-string-here>");
-
-        // *** UNCOMMENT THE LINES BELOW FOR APPROOV WITH INSTALLATION MESSAGE SIGNING ***
-        //ApproovService.setServiceMutator(
-        //        new ApproovDefaultMessageSigning()
-        //                .setDefaultFactory(ApproovDefaultMessageSigning.generateDefaultSignatureParametersFactory())
-        //);
     }
 
     public static synchronized RequestQueue getRequestQueue() {
         if (requestQueue == null) {
-            // *** COMMENT THE LINE BELOW WITHOUT APPROOV ***
-            requestQueue = Volley.newRequestQueue(appContext);
+            // *** STEP 6: COMMENT OUT THE LINE BELOW ***
+            RequestQueue queue = Volley.newRequestQueue(appContext);
 
-            // *** UNCOMMENT THE LINE BELOW FOR APPROOV ***
-            //requestQueue = Volley.newRequestQueue(appContext, ApproovService.getBaseHttpStack());
+            // *** STEP 6: UNCOMMENT THE LINE BELOW TO SEND REQUESTS THROUGH APPROOV ***
+            //RequestQueue queue = Volley.newRequestQueue(appContext, ApproovService.getBaseHttpStack());
+
+            requestQueue = queue;
         }
         return requestQueue;
     }
