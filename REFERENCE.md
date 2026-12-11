@@ -12,7 +12,7 @@ If a method throws an `ApproovNetworkException` (a subclass of `ApproovException
 If a method throws an `ApproovRejectionException` (a subclass of `ApproovException`) the this indicates the problem was that the app failed attestation. An additional method `getARC()` provides the [Attestation Response Code](https://approov.io/docs/latest/approov-usage-documentation/#attestation-response-code), which could be provided to the user for communication with your app support to determine the reason for failure, without this being revealed to the end user. The method `getRejectionReasons()` provides the [Rejection Reasons](https://approov.io/docs/latest/approov-usage-documentation/#rejection-reasons) if the feature is enabled, providing a comma separated list of reasons why the app attestation was rejected.
 
 ## Initialize
-Initializes the Approov SDK and thus enables the Approov features. The `config` will have been provided in the initial onboarding or email or can be [obtained](https://approov.io/docs/latest/approov-usage-documentation/#getting-the-initial-sdk-configuration) using the approov CLI. This will generate an error if a second attempt is made at initialization with a different `config`.
+Initializes the Approov SDK and thus enables the Approov features. The `config` will have been provided in the initial onboarding or email or can be [obtained](https://approov.io/docs/latest/approov-usage-documentation/#getting-the-initial-sdk-configuration) using the approov CLI. This will generate an error if a second attempt is made at initialization with a different `config`. Each `initialize` resets the configuration to its defaults (headers, exclusions and the service mutator), so make any other configuration calls after it.
 
 ```Java
 void initialize(Context context, String config)
@@ -23,20 +23,29 @@ The [application context](https://developer.android.com/reference/android/conten
 It is possible to pass an empty `config` string to indicate that no underlying SDK initialization is required. Only do this if you are also using a different Approov quickstart in your app (which will use the same underlying Approov SDK) and this will have been initialized first.
 
 ## GetBaseHttpStack
-Provides the Approov enabled BaseHttpStack to be used for volley. This adds Approov tokens and pinning. Returns `null` if Approov has not been initialized.
+Provides the Approov enabled BaseHttpStack to be used for volley. This adds Approov tokens and pinning. It is never `null`: before `initialize` it sends requests without Approov protection, and the same stack protects them once `initialize` has been called.
 
 ```Java
 BaseHttpStack getBaseHttpStack()
 ```
 
-## SetProceedOnNetworkFail
-If the provided `proceed` value is `true` then this indicates that the network interceptor should proceed anyway if it is not possible to obtain an Approov token due to a networking failure. If this is called then the backend API can receive calls without the expected Approov token header being added, or without header/query parameter substitutions being made. This should only ever be used if there is some particular reason, perhaps due to local network conditions, that you believe that traffic to the Approov cloud service will be particularly problematic.
+## SetServiceMutator
+Sets the service mutator, the object that makes the decisions of the `ApproovService` networking stack, such as whether a failed token fetch fails the request. Passing `null` puts back the default mutator, and so does each `initialize`.
 
 ```Java
-void setProceedOnNetworkFail(boolean proceed)
+void setServiceMutator(ApproovServiceMutator mutator)
 ```
 
-Note that this should be used with *CAUTION* because it may allow a connection to be established before any dynamic pins have been received via Approov, thus potentially opening the channel to a MitM.
+Installation message signing is a service mutator. Install it after `initialize` as shown below:
+
+```Java
+ApproovService.setServiceMutator(
+        new ApproovDefaultMessageSigning()
+                .setDefaultFactory(ApproovDefaultMessageSigning.generateDefaultSignatureParametersFactory())
+);
+```
+
+To make other decisions, or to combine them with message signing, implement [`ApproovServiceMutator`](https://github.com/approov/approov-service-volley/blob/main/approov-service/src/main/java/io/approov/service/volley/ApproovServiceMutator.java). See the service layer's [service mutators](https://github.com/approov/approov-service-volley/blob/main/ADVANCED.md#service-mutators) documentation.
 
 ## SetDevKey
 [Sets a development key](https://approov.io/docs/latest/approov-usage-documentation/#using-a-development-key) in order to force an app to be passed. This can be used if the app has to be resigned in a test environment and would thus fail attestation otherwise.
@@ -45,18 +54,32 @@ Note that this should be used with *CAUTION* because it may allow a connection t
 void setDevKey(String devKey)
 ```
 
-## SubstituteHeader
-Potentially substitutes a header value in the `headers` map supplied. This determines if the given `substitutionHeader` is present and, if so, looks at the present value and determines if it corresponds to a key of a secure string. If so then the header value is remapped to the secure string value. A `requiredPrefix` may be specified to deal with cases such as the use of "`Bearer `" prefixed before values in an authorization header. If the attestation fails for any reason then an `ApproovException` is thrown. Note that this function should only be called by a request `getHeaders` function that provides the ephemeral header values, as the output should not be cached. Note also that this method does not exclude substitutions made in any added excluded URLs.
+## AddSubstitutionHeader
+Adds the name of a header whose value is subject to secure string substitution. If the header is present on a request sent through the Approov networking stack, its value, after any `requiredPrefix`, is used as the key of a secure string, and the secure string value is substituted. A `requiredPrefix` may be specified to deal with cases such as the use of "`Bearer `" prefixed before values in an authorization header. This applies to every request sent after the call.
 
 ```Java
-void substituteHeader(Map<String, String> headers, String substitutionHeader, String requiredPrefix) throws ApproovException
+void addSubstitutionHeader(String header, String requiredPrefix)
+```
+
+## AddSubstitutionQueryParam
+Adds the `key` of a URL query parameter whose value is subject to secure string substitution, in the same way as `addSubstitutionHeader`.
+
+```Java
+void addSubstitutionQueryParam(String key)
+```
+
+## SubstituteHeader
+Potentially substitutes a header value in the `headers` map supplied for the request to `url`. Prefer `addSubstitutionHeader`, which needs no change to your requests. This determines if the given `substitutionHeader` is present and, if so, looks at the present value and determines if it corresponds to a key of a secure string. If so then the header value is remapped to the secure string value. A `requiredPrefix` may be specified to deal with cases such as the use of "`Bearer `" prefixed before values in an authorization header. If the secure string fetch fails, the fetch status name (such as `REJECTED`) is placed instead; an `ApproovException` is thrown only if the SDK fails or the service mutator aborts the request. Note that this function should only be called by a request `getHeaders` function that provides the ephemeral header values, as the output should not be cached. Note also that this method does not exclude substitutions made in any added excluded URLs.
+
+```Java
+void substituteHeader(String url, Map<String, String> headers, String substitutionHeader, String requiredPrefix) throws ApproovException
 ```
 
 ## SubstituteQueryParameter
-Potentially substitutes a parameter value in the `params` map supplied. This determines if the given substitution `queryParam` is present and, if so, looks at the present value and determines if it corresponds to a key of a secure string. If so then the parameter value is remapped to the secure string value. If the attestation fails for any reason then an `ApproovException` is thrown. Note that this function should only be called by a request `getParams` function that provides the ephemeral params values, as the output should not be cached. Note also that this method does not exclude substitutions made in any added excluded URLs.
+Potentially substitutes a parameter value in the `params` map supplied for the request to `url`. Prefer `addSubstitutionQueryParam`. This determines if the given substitution `queryParam` is present and, if so, looks at the present value and determines if it corresponds to a key of a secure string. If so then the parameter value is remapped to the secure string value. If the secure string fetch fails, the fetch status name (such as `REJECTED`) is placed instead; an `ApproovException` is thrown only if the SDK fails or the service mutator aborts the request. Note that this function should only be called by a request `getParams` function that provides the ephemeral params values, as the output should not be cached. Note also that this method does not exclude substitutions made in any added excluded URLs.
 
 ```Java
-void substituteQueryParam(Map<String, String> params, String queryParam) throws ApproovException
+void substituteQueryParam(String url, Map<String, String> params, String queryParam) throws ApproovException
 ```
 
 ## SubstituteQueryParamInURLString
@@ -80,13 +103,6 @@ Removes an exclusion URL regular expression (`urlRegex`) previously added using 
 
 ```Java
 void removeExclusionURLRegex(String urlRegex)
-```
-
-## Prefetch
-Performs a fetch to lower the effective latency of a subsequent token fetch or secure string fetch by starting the operation earlier so the subsequent fetch may be able to use cached data. This initiates the prefetch in a background thread.
-
-```Java
-void prefetch()
 ```
 
 ## Precheck

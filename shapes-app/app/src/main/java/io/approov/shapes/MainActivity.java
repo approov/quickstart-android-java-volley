@@ -18,21 +18,8 @@
 package io.approov.shapes;
 
 import android.app.Activity;
+import android.content.pm.ActivityInfo;
 import android.os.Bundle;
-import android.util.Log;
-import android.view.View;
-import android.widget.Button;
-import android.widget.ImageView;
-import android.widget.TextView;
-
-import com.android.volley.AuthFailureError;
-import com.android.volley.Request;
-import com.android.volley.Response;
-import com.android.volley.VolleyError;
-import com.android.volley.toolbox.JsonObjectRequest;
-
-import org.json.JSONException;
-import org.json.JSONObject;
 
 import java.util.HashMap;
 import java.util.Map;
@@ -40,167 +27,101 @@ import java.util.Map;
 // *** UNCOMMENT THE LINE BELOW FOR APPROOV USING SECRETS PROTECTION ***
 //import io.approov.service.volley.ApproovService;
 
-public class MainActivity extends Activity {
-    private static final String TAG = MainActivity.class.getSimpleName();
-    private Activity activity;
-    private View statusView = null;
-    private ImageView statusImageView = null;
-    private TextView statusTextView = null;
-    private Button helloCheckButton = null;
-    private Button shapesCheckButton = null;
+public class MainActivity extends Activity implements ShapesRequest.Receiver {
+    // Tells the Shapes API which quickstart sent the request
+    private static final String QUICKSTART_HEADER = "X-Approov-Quickstart";
+    private static final String QUICKSTART_ID = "quickstart-android-java-volley";
 
-    private void sayHello() {
-        JsonObjectRequest request = new JsonObjectRequest(Request.Method.GET,
-                getResources().getString(R.string.hello_url), null,
-                new Response.Listener<JSONObject>() {
-                    @Override
-                    public void onResponse(JSONObject response) {
-                        String message;
-                        try {
-                            message = response.getString("text");
-                        }
-                        catch (JSONException e) {
-                            message = "JSONException: " + e.toString();
-                        }
-                        final String msg = message;
-                        activity.runOnUiThread(new Runnable() {
-                            @Override
-                            public void run() {
-                                statusImageView.setImageResource(R.drawable.hello);
-                                statusTextView.setText(msg);
-                                statusView.setVisibility(View.VISIBLE);
-                            }
-                        });
-                    }
-                },
-                new Response.ErrorListener() {
-                    @Override
-                    public void onErrorResponse(VolleyError error) {
-                         Log.d(TAG, "Hello call failed: " + error.toString());
-                         final int imgId = R.drawable.confused;
-                         final String msg = "Request failed: " + error.toString();
-                         activity.runOnUiThread(new Runnable() {
-                             @Override
-                             public void run() {
-                                 statusImageView.setImageResource(imgId);
-                                 statusTextView.setText(msg);
-                                 statusView.setVisibility(View.VISIBLE);
-                             }
-                         });
-                    }
-                });
-        VolleyService.getRequestQueue().add(request);
-    }
+    private static final String STATE_OUTCOME = "outcome";
+    private static final String STATE_INSTALL_SIGNATURE = "installSignature";
 
-    private void getShape() {
-        JsonObjectRequest request = new JsonObjectRequest(Request.Method.GET,
-                getResources().getString(R.string.shapes_url), null,
-                new Response.Listener<JSONObject>() {
-                    @Override
-                    public void onResponse(JSONObject response) {
-                        Log.d(TAG, "Shapes call successful");
-                        int imgId = R.drawable.confused;
-                        String msg = "got shape";
-                        try {
-                            String shape = response.getString("shape");
-                            if (shape != null) {
-                                if (shape.equalsIgnoreCase("square")) {
-                                    imgId = R.drawable.square;
-                                } else if (shape.equalsIgnoreCase("circle")) {
-                                    imgId = R.drawable.circle;
-                                } else if (shape.equalsIgnoreCase("rectangle")) {
-                                    imgId = R.drawable.rectangle;
-                                } else if (shape.equalsIgnoreCase("triangle")) {
-                                    imgId = R.drawable.triangle;
-                                }
-                            }
-                        }
-                        catch (JSONException e) {
-                            msg = "JSONException: " + e.toString();
-                        }
-                        final int finalImgId = imgId;
-                        final String finalMsg = msg;
-                        activity.runOnUiThread(new Runnable() {
-                            @Override
-                            public void run() {
-                                statusImageView.setImageResource(finalImgId);
-                                statusTextView.setText(finalMsg);
-                                statusView.setVisibility(View.VISIBLE);
-                            }
-                        });
-                    }
-                },
-                new Response.ErrorListener() {
-                    @Override
-                    public void onErrorResponse(VolleyError error) {
-                        Log.d(TAG, "Shapes call failed: " + error.toString());
-                        final int imgId = R.drawable.confused;
-                        final String msg = "Request failed: " + error.toString();
-                        activity.runOnUiThread(new Runnable() {
-                            @Override
-                            public void run() {
-                                statusImageView.setImageResource(imgId);
-                                statusTextView.setText(msg);
-                                statusView.setVisibility(View.VISIBLE);
-                            }
-                        });
-                    }
-                }) {
-                    @Override
-                    public Map<String, String> getHeaders() throws AuthFailureError {
-                        Map<String, String> headers = new HashMap<>();
-                        headers.put("Api-Key", getResources().getString(R.string.shapes_api_key));
+    // the one request in flight, kept outside the activity; while it runs, taps on both buttons are ignored
+    private final ShapesRequest requests = ShapesRequest.shared();
+    private ShapesScreen screen;
 
-                        // *** UNCOMMENT THE LINE BELOW FOR APPROOV USING SECRETS PROTECTION ***
-                        //ApproovService.substituteHeader(headers, "Api-Key", null);
+    // the last result, and message_signature.install from the last shape response, for the protection meter
+    private Outcome lastOutcome;
+    private String installSignature;
 
-                        return headers;
-                    }
-        };
-        VolleyService.getRequestQueue().add(request);
+    @Override
+    @SuppressWarnings("deprecation") // getSerializable, the only form on Android 12 and older
+    protected void onCreate(Bundle savedInstanceState) {
+        super.onCreate(savedInstanceState);
+        // phones are portrait only; tablets turn freely
+        if (getResources().getConfiguration().smallestScreenWidthDp < 600) {
+            setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_PORTRAIT);
+        }
+        setContentView(R.layout.activity_main);
+        screen = new ShapesScreen(this, this::sayHello, this::getShape);
+
+        // after a rotation or a switch to dark mode, show the last result again
+        if (savedInstanceState != null) {
+            lastOutcome = (Outcome) savedInstanceState.getSerializable(STATE_OUTCOME);
+            installSignature = savedInstanceState.getString(STATE_INSTALL_SIGNATURE);
+        }
+        if (lastOutcome != null) screen.showOutcome(lastOutcome, false);
+        requests.attach(this);
+        showProtection();
     }
 
     @Override
-    protected void onCreate(Bundle savedInstanceState) {
-        super.onCreate(savedInstanceState);
-        setContentView(R.layout.activity_main);
-        activity = this;
+    protected void onSaveInstanceState(Bundle outState) {
+        super.onSaveInstanceState(outState);
+        outState.putSerializable(STATE_OUTCOME, lastOutcome);
+        outState.putString(STATE_INSTALL_SIGNATURE, installSignature);
+    }
 
-        // find controls
-        statusView = findViewById(R.id.viewStatus);
-        statusImageView = (ImageView) findViewById(R.id.imgStatus);
-        statusTextView = findViewById(R.id.txtStatus);
-        helloCheckButton = findViewById(R.id.btnConnectionCheck);
-        shapesCheckButton = findViewById(R.id.btnShapesCheck);
+    @Override
+    protected void onDestroy() {
+        requests.detach(this);
+        super.onDestroy();
+    }
 
-        // handle hello connection check
-        helloCheckButton.setOnClickListener(new View.OnClickListener() {
-            @Override
-            public void onClick(View view) {
-                // hide status
-                activity.runOnUiThread(new Runnable() {
-                    @Override
-                    public void run() {
-                        statusView.setVisibility(View.INVISIBLE);
-                    }
-                });
-                sayHello();
-            }
-        });
+    // handle the hello connection check
+    private void sayHello() {
+        if (requests.isBusy()) return;
+        final String apiKey = getResources().getString(R.string.shapes_api_key);
+        requests.start(VolleyService.getRequestQueue(), getResources().getString(R.string.hello_url), () -> {
+            Map<String, String> headers = new HashMap<>();
+            headers.put("Api-Key", apiKey);
+            headers.put(QUICKSTART_HEADER, QUICKSTART_ID);
+            return headers;
+        }, true);
+    }
 
-        // handle getting shapes
-        shapesCheckButton.setOnClickListener(new View.OnClickListener() {
-            @Override
-            public void onClick(View view) {
-                // hide status
-                activity.runOnUiThread(new Runnable() {
-                    @Override
-                    public void run() {
-                        statusView.setVisibility(View.INVISIBLE);
-                    }
-                });
-                getShape();
-            }
-        });
+    // handle getting shapes
+    private void getShape() {
+        if (requests.isBusy()) return;
+
+        // *** UNCOMMENT THE LINE BELOW FOR APPROOV USING SECRETS PROTECTION ***
+        //ApproovService.addSubstitutionHeader("Api-Key", null);
+
+        final String apiKey = getResources().getString(R.string.shapes_api_key);
+        requests.start(VolleyService.getRequestQueue(), getResources().getString(R.string.shapes_url), () -> {
+            Map<String, String> headers = new HashMap<>();
+            headers.put("Api-Key", apiKey);
+            headers.put(QUICKSTART_HEADER, QUICKSTART_ID);
+            return headers;
+        }, false);
+    }
+
+    @Override
+    public void showLoading(boolean hello, String path) {
+        screen.showLoading(hello, path);
+    }
+
+    @Override
+    public void showResult(String path, Outcome outcome) {
+        lastOutcome = outcome;
+        // a shape response says whether the API checked a message signature; a rejection leaves the meter as it was
+        if (outcome.isShape) installSignature = outcome.installSignature;
+        screen.showOutcome(outcome, true);
+        showProtection();
+    }
+
+    // The protection meter follows the path of the shapes URL in strings.xml
+    private void showProtection() {
+        String path = Outcome.pathOf(getResources().getString(R.string.shapes_url));
+        screen.showProtection(path, Protection.of(path, installSignature));
     }
 }

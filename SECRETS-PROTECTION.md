@@ -33,30 +33,20 @@ If the published code of your app currently uses `your-secret-value` then replac
 If the secret value needs to be provided on the header `your-header` then it is necessary to notify the `ApproovService` that the header is subject to substitution. You do this by making the call once, after initialization:
 
 ```Java
-ApproovService.substituteHeader(headers, "your-header", null);
+ApproovService.addSubstitutionHeader("your-header", null);
 ```
 
-This will analyze and modify `headers` to replace `your-secret-name` with `your-secret-value` as required when the app passes attestation. Since the mapping lookup is performed on the secret name you have the flexibility of providing different secrets on different API calls, even if they are passed with the same header name. Note that this should only ever be applied to a URL with a host domain that has been added to Approov, so that either pinning or managed trust roots protection is being applied.
-
-The `getHeaders()` method may throw `AuthFailureError`, from which `ApproovException` is derived. This means that an errors associated with the substitution will be passed to the overall request to be handled appropriately.
+The `ApproovService` networking stack then replaces `your-secret-name` with `your-secret-value` on that header, as required when the app passes attestation, for every request it sends. Your requests' `getHeaders()` methods need no change. Since the mapping lookup is performed on the secret name you have the flexibility of providing different secrets on different API calls, even if they are passed with the same header name. A secret is only substituted on requests over TLS to a host domain that has been added to Approov, so that either pinning or managed trust roots protection is being applied.
 
 You can see a [worked example](https://github.com/approov/quickstart-android-java-volley/blob/master/SHAPES-EXAMPLE.md#shapes-app-with-secrets-protection) for the Shapes app.
 
-If the secret value is provided as a parameter in a URL query string then it is necessary to call a function that may update the parameters. In Volley parameters may be added by overriding the [`getParams()`](https://javadoc.io/doc/com.android.volley/volley/1.1.1/com/android/volley/Request.html#getParams--) method in the `Volley.Request`. This will create a `Map<String, String>` of the `params` that you should pass to this call, at the end of the function before returning the `params`:
+If the secret value is provided as a parameter in a URL query string then notify the `ApproovService` that the parameter is subject to substitution, once, after initialization:
 
 ```Java
-ApproovService.substituteQueryParam(params, "your-param");
+ApproovService.addSubstitutionQueryParam("your-param");
 ```
 
-This will analyze and modify `params` to replace the `your-secret-name` with `your-secret-value` as required when the app passes attestation. The `getParams()` method may throw `AuthFailureError`, from which `ApproovException` is derived. This means that an errors associated with the substitution will be passed to the overall request to be handled appropriately.
-
-Note that you cannot use `getParams` for `GET` requests. To support this an alternative method for query parameter substitution is provided, to allow the original URL String to be modified. For instance, if you wish to substitute the parameter `your-param` then you must call:
-
-```Java
-url = ApproovService.substituteQueryParamInURLString(url, "your-param");
-```
-
-If no substitution is made then the return value is the same as the input, otherwise a new URL is created with the substituted parameter value. The call should transform any instance of a URL such as `https://your.domain/endpoint?your-param=your-secret-name` into `https://your.domain/endpoint?your-param=your-secret-value`. You will need to catch and deal with any `ApproovException` thrown by this call. Note that this should only ever be applied to a URL with a host domain that has been added to Approov, so that either pinning or managed trust roots protection is being applied.
+The networking stack then transforms any URL such as `https://your.domain/endpoint?your-param=your-secret-name` into `https://your.domain/endpoint?your-param=your-secret-value` as required when the app passes attestation. As with headers, this only applies to requests over TLS to a host domain that has been added to Approov.
 
 ## OBTAINING THE SECRET EXPLICITLY
 In some cases it might not be possible to automatically substitute a secret in a header or query parameter. This might be because the secret is used in other ways in your application.
@@ -64,9 +54,9 @@ In some cases it might not be possible to automatically substitute a secret in a
 In this case it is possible to make an explicit call at runtime to obtain the secret value, for apps passing attestation. Here is an example for using the required method in `ApproovService`:
 
 ```Java
-import io.approov.service.okhttp.ApproovException;
-import io.approov.service.okhttp.ApproovNetworkException;
-import io.approov.service.okhttp.ApproovRejectionException;
+import io.approov.service.volley.ApproovException;
+import io.approov.service.volley.ApproovNetworkException;
+import io.approov.service.volley.ApproovRejectionException;
 
 ...
 
@@ -131,10 +121,10 @@ ApproovService.setDevKey("uDW9FuLVpL1_4zo1");
 See [using a development key](https://approov.io/docs/latest/approov-usage-documentation/#using-a-development-key) to understand how to obtain the development key which is the parameter to the call.
 
 ### Header Prefixes
-In some cases the value to be substituted on a header may be prefixed by some fixed string. A common case is the presence of `Bearer` included in an authorization header to indicate the use of a bearer token. In this case you can specify a prefix as follows, assuming `headers` holds the current header map:
+In some cases the value to be substituted on a header may be prefixed by some fixed string. A common case is the presence of `Bearer` included in an authorization header to indicate the use of a bearer token. In this case you can specify a prefix as follows:
 
-```
-ApproovService.substituteHeader(headers, "Authorization", "Bearer ");
+```Java
+ApproovService.addSubstitutionHeader("Authorization", "Bearer ");
 ```
 
 This causes the `Bearer` prefix to be stripped before doing the lookup for the substitution, and the `Bearer` prefix added to the actual secret value as part of the substitution.
@@ -143,15 +133,6 @@ This causes the `Bearer` prefix to be stripped before doing the lookup for the s
 In addition to secret values defined in the Approov cloud, it is also possible to get and set secure string values independently for each app instance. These are never communicated to the Approov cloud service, but are encrypted at rest using keys which can only be retrieved by passing apps. You can use this feature to protect user authorization tokens issued to individual apps or other sensitive customer data, for instance.
 
 App instance secure strings can be set and retrived using the [secret fetching code](#obtaining-the-secret-explicitly). You can define a new value for a given secret name by passing a value in the second parameter of `fetchSecureString`, rather than `null`. An empty string may be used to delete the secure string completely.
-
-### Prefetching
-If you wish to reduce the latency associated with substituting the first secret, then make this call immediately after initializing `ApproovService`:
-
-```Java
-ApproovService.prefetch();
-```
-
-This initiates the process of fetching the required information as a background task, so that it is available immediately when subsequently needed. Note the information will automatically expire after approximately 5 minutes.
 
 ### Prechecking
 You may wish to do an early check in your app to present a warning to the user if it is not going to be able to access secrets because it fails the attestation process. Here is an example of calling the appropriate method in `ApproovService`:

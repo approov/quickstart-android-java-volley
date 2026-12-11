@@ -16,3 +16,9 @@
 #   public *;
 #}
 -keep class com.criticalblue.approovsdk.** {*;}
+# Outcome.java finds the Approov service layer exceptions and reads the ARC by name
+-keepnames class io.approov.service.volley.Approov*Exception
+-keepclassmembers class io.approov.service.volley.ApproovRejectionException {
+    public java.lang.String getARC();
+    public java.lang.String getRejectionReasons();
+}
