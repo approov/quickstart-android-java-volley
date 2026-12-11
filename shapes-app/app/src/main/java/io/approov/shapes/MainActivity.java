@@ -24,7 +24,7 @@ import android.os.Bundle;
 import java.util.HashMap;
 import java.util.Map;
 
-// *** UNCOMMENT THE LINE BELOW FOR APPROOV USING SECRETS PROTECTION ***
+// *** STEP 9: UNCOMMENT THE LINE BELOW TO PROTECT THE API KEY ***
 //import io.approov.service.volley.ApproovService;
 
 public class MainActivity extends Activity implements ShapesRequest.Receiver {
@@ -93,7 +93,7 @@ public class MainActivity extends Activity implements ShapesRequest.Receiver {
     private void getShape() {
         if (requests.isBusy()) return;
 
-        // *** UNCOMMENT THE LINE BELOW FOR APPROOV USING SECRETS PROTECTION ***
+        // *** STEP 9: UNCOMMENT THE LINE BELOW TO PROTECT THE API KEY ***
         //ApproovService.addSubstitutionHeader("Api-Key", null);
 
         final String apiKey = getResources().getString(R.string.shapes_api_key);

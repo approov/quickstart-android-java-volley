@@ -22,7 +22,7 @@ import android.content.Context;
 import com.android.volley.RequestQueue;
 import com.android.volley.toolbox.Volley;
 
-// *** UNCOMMENT THE LINE BELOW FOR APPROOV ***
+// *** STEP 6: UNCOMMENT THE LINE BELOW TO SEND REQUESTS THROUGH APPROOV ***
 //import io.approov.service.volley.ApproovService;
 
 public class VolleyService {
@@ -36,10 +36,10 @@ public class VolleyService {
 
     public static synchronized RequestQueue getRequestQueue() {
         if (requestQueue == null) {
-            // *** COMMENT THE LINE BELOW WITHOUT APPROOV ***
+            // *** STEP 6: COMMENT OUT THE LINE BELOW ***
             requestQueue = Volley.newRequestQueue(appContext);
 
-            // *** UNCOMMENT THE LINE BELOW FOR APPROOV ***
+            // *** STEP 6: UNCOMMENT THE LINE BELOW TO SEND REQUESTS THROUGH APPROOV ***
             //requestQueue = Volley.newRequestQueue(appContext, ApproovService.getBaseHttpStack());
         }
         return requestQueue;
