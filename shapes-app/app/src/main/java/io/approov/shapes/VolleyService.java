@@ -37,10 +37,12 @@ public class VolleyService {
     public static synchronized RequestQueue getRequestQueue() {
         if (requestQueue == null) {
             // *** STEP 6: COMMENT OUT THE LINE BELOW ***
-            requestQueue = Volley.newRequestQueue(appContext);
+            RequestQueue queue = Volley.newRequestQueue(appContext);
 
             // *** STEP 6: UNCOMMENT THE LINE BELOW TO SEND REQUESTS THROUGH APPROOV ***
-            //requestQueue = Volley.newRequestQueue(appContext, ApproovService.getBaseHttpStack());
+            //RequestQueue queue = Volley.newRequestQueue(appContext, ApproovService.getBaseHttpStack());
+
+            requestQueue = queue;
         }
         return requestQueue;
     }
