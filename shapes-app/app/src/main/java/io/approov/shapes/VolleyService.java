@@ -22,27 +22,16 @@ import android.content.Context;
 import com.android.volley.RequestQueue;
 import com.android.volley.toolbox.Volley;
 
-// *** UNCOMMENT THE LINES BELOW FOR APPROOV ***
+// *** UNCOMMENT THE LINE BELOW FOR APPROOV ***
 //import io.approov.service.volley.ApproovService;
-
-// *** UNCOMMENT THE LINE BELOW FOR APPROOV WITH INSTALLATION MESSAGE SIGNING ***
-//import io.approov.service.volley.ApproovDefaultMessageSigning;
 
 public class VolleyService {
     private static Context appContext;
     private static RequestQueue requestQueue;
 
+    // ShapesApp calls this when the app starts; the queue is built on first use
     public static synchronized void initialize(Context context) {
         appContext = context;
-
-        // *** UNCOMMENT THE LINE BELOW FOR APPROOV ***
-        //ApproovService.initialize(appContext, "<enter-your-config-string-here>");
-
-        // *** UNCOMMENT THE LINES BELOW FOR APPROOV WITH INSTALLATION MESSAGE SIGNING ***
-        //ApproovService.setServiceMutator(
-        //        new ApproovDefaultMessageSigning()
-        //                .setDefaultFactory(ApproovDefaultMessageSigning.generateDefaultSignatureParametersFactory())
-        //);
     }
 
     public static synchronized RequestQueue getRequestQueue() {
